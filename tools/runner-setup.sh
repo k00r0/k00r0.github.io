@@ -11,6 +11,9 @@
 # No-typing mode (e.g. Oracle "initialization script" / cloud-init, runs as root):
 #   RUNNER_REPO=k00r0/gita-shorts RUNNER_TOKEN=xxxx bash runner-setup.sh
 #
+# Runner label: 'oracle' unless RUNNER_LABELS is set. The analytics server (Market Compass,
+# Venture Compass) uses RUNNER_LABELS=oracle-analytics so its jobs stay on that server.
+#
 # Never attach this server to a PUBLIC repo: anyone could run code on it through a pull request.
 set -euo pipefail
 export DEBIAN_FRONTEND=noninteractive
@@ -33,6 +36,8 @@ REPO="${RUNNER_REPO:-}"; TOKEN="${RUNNER_TOKEN:-}"
 [[ "$REPO" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || die "that doesn't look like owner/name."
 [ -n "$TOKEN" ] || { read -rsp "Registration token (hidden while you paste): " TOKEN; echo; }
 [ -n "$TOKEN" ] || die "no token given."
+LABELS="${RUNNER_LABELS:-oracle}"
+[[ "$LABELS" =~ ^[A-Za-z0-9_.,-]+$ ]] || die "RUNNER_LABELS may only hold letters, digits, - _ . and commas."
 NAME="${REPO#*/}"
 DIR="/opt/actions-runner/$NAME"
 
@@ -74,10 +79,10 @@ sudo bash -c "cd '$DIR' && ./bin/installdependencies.sh" >/dev/null || true
 say "Connecting to $REPO"
 sudo -u runner bash -c "cd '$DIR' && ./config.sh --unattended --replace \
   --url 'https://github.com/$REPO' --token '$TOKEN' \
-  --name 'oracle-$NAME' --labels oracle --work _work"
+  --name 'oracle-$NAME' --labels '$LABELS' --work _work"
 
 say "Starting it as a service (it restarts by itself after a reboot)"
 sudo bash -c "cd '$DIR' && ./svc.sh install runner && ./svc.sh start" >/dev/null
 
 echo "RUNNER SETUP OK $(date)" | sudo tee /var/log/runner-setup.ok >/dev/null
-say "Done. In GitHub: $REPO -> Settings -> Actions -> Runners should show 'oracle-$NAME' as Idle (green)."
+say "Done. In GitHub: $REPO -> Settings -> Actions -> Runners should show 'oracle-$NAME' as Idle (green), label $LABELS."
